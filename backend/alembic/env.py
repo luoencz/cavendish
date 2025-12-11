@@ -10,7 +10,11 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from alembic import context
 from cavendish.config import settings
 from cavendish.database import Base
-from cavendish.models import Experiment, Run  # noqa: F401 - ensure models are imported
+from cavendish.models import (  # noqa: F401 - ensure models are imported
+    Experiment,
+    GitCredential,
+    Run,
+)
 
 config = context.config
 

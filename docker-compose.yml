@@ -7,6 +7,7 @@ services:
     environment:
       # Keep defaults, but allow overriding via env
       CAVENDISH_DEBUG: "false"
+      CAVENDISH_CREDENTIALS_KEY: "${CAVENDISH_CREDENTIALS_KEY}"
     volumes:
       # Persist DB + results
       - cavendish-data:/root/.local/share/cavendish

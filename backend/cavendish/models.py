@@ -36,6 +36,9 @@ class Experiment(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     repo_url: Mapped[str] = mapped_column(String(500), nullable=False)
     branch: Mapped[str] = mapped_column(String(100), default="main")
+    git_credential_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("git_credentials.id"), nullable=True
+    )
     cache_path: Mapped[str] = mapped_column(String(500), nullable=True)
     parameter_schema: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -46,6 +49,30 @@ class Experiment(Base):
     )
 
     runs: Mapped[list["Run"]] = relationship("Run", back_populates="experiment")
+    git_credential: Mapped["GitCredential | None"] = relationship(
+        "GitCredential", back_populates="experiments"
+    )
+
+
+class GitCredential(Base):
+    """A persisted git credential (e.g. GitHub PAT), encrypted at rest."""
+
+    __tablename__ = "git_credentials"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    provider: Mapped[str] = mapped_column(String(50), default="github", nullable=False)
+    token_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    experiments: Mapped[list["Experiment"]] = relationship(
+        "Experiment", back_populates="git_credential"
+    )
 
 
 class Run(Base):

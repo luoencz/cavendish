@@ -7,8 +7,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cavendish.database import get_db
-from cavendish.models import Experiment
+from cavendish.models import Experiment, GitCredential
 from cavendish.schemas import ExperimentCreate, ExperimentListResponse, ExperimentResponse
+from cavendish.services.crypto import decrypt_secret
 from cavendish.services.git import GitService
 
 router = APIRouter()
@@ -30,13 +31,24 @@ async def create_experiment(
     """Register a new experiment from a GitHub repository."""
     git_service = GitService()
 
+    token: str | None = None
+    if data.git_credential_id:
+        result = await db.execute(
+            select(GitCredential).where(GitCredential.id == data.git_credential_id)
+        )
+        credential = result.scalar_one_or_none()
+        if not credential:
+            raise HTTPException(status_code=404, detail="Git credential not found")
+        token = decrypt_secret(credential.token_encrypted)
+
     # Clone/update repository and extract metadata
-    repo_info = await git_service.clone_or_update(str(data.repo_url), data.branch)
+    repo_info = await git_service.clone_or_update(str(data.repo_url), data.branch, token=token)
 
     experiment = Experiment(
         name=repo_info["name"],
         repo_url=str(data.repo_url),
         branch=data.branch,
+        git_credential_id=data.git_credential_id,
         cache_path=repo_info["cache_path"],
         parameter_schema=repo_info.get("parameter_schema"),
     )
@@ -85,7 +97,21 @@ async def sync_experiment(
         raise HTTPException(status_code=404, detail="Experiment not found")
 
     git_service = GitService()
-    repo_info = await git_service.clone_or_update(experiment.repo_url, experiment.branch)
+    token: str | None = None
+    if experiment.git_credential_id:
+        result = await db.execute(
+            select(GitCredential).where(GitCredential.id == experiment.git_credential_id)
+        )
+        credential = result.scalar_one_or_none()
+        if not credential:
+            raise HTTPException(status_code=404, detail="Git credential not found")
+        token = decrypt_secret(credential.token_encrypted)
+
+    repo_info = await git_service.clone_or_update(
+        experiment.repo_url,
+        experiment.branch,
+        token=token,
+    )
 
     experiment.cache_path = repo_info["cache_path"]
     experiment.parameter_schema = repo_info.get("parameter_schema")

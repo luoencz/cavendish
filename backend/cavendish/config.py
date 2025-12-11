@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     # Docker
     docker_timeout: int = 300
 
+    # Secrets
+    credentials_key: str = ""
+
     model_config = {"env_prefix": "CAVENDISH_"}
 
     def __init__(self, **kwargs):

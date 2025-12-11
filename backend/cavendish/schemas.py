@@ -15,6 +15,7 @@ class ExperimentCreate(BaseModel):
 
     repo_url: HttpUrl
     branch: str = "main"
+    git_credential_id: str | None = None
 
 
 class ExperimentResponse(BaseModel):
@@ -26,6 +27,7 @@ class ExperimentResponse(BaseModel):
     name: str
     repo_url: str
     branch: str
+    git_credential_id: str | None
     cache_path: str | None
     parameter_schema: dict[str, Any] | None
     created_at: datetime
@@ -36,6 +38,35 @@ class ExperimentListResponse(BaseModel):
     """Schema for list of experiments."""
 
     experiments: list[ExperimentResponse]
+
+
+# --- Git Credential Schemas ---
+
+
+class GitCredentialCreate(BaseModel):
+    """Schema for creating a git credential."""
+
+    name: str
+    token: str
+    provider: str = "github"
+
+
+class GitCredentialResponse(BaseModel):
+    """Schema for git credential response (token is never returned)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    provider: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class GitCredentialListResponse(BaseModel):
+    """Schema for list of git credentials."""
+
+    credentials: list[GitCredentialResponse]
 
 
 # --- Run Schemas ---
