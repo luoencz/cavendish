@@ -1,0 +1,19 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      # Keep defaults, but allow overriding via env
+      CAVENDISH_DEBUG: "false"
+    volumes:
+      # Persist DB + results
+      - cavendish-data:/root/.local/share/cavendish
+      - cavendish-cache:/root/.cache/cavendish
+      # Allow backend to talk to host Docker daemon (needed for running experiments)
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  cavendish-data:
+  cavendish-cache:
