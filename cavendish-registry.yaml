@@ -2,10 +2,8 @@
 #
 # Replace the `url` below with the Git URL where *this repo* is hosted (GitHub/GitLab/etc).
 # The experiment is located in the `experiment/` subdirectory of that repo.
-name: cavendish
+name: cavendish-example-registry
 experiments:
-  - name: example
-    url: https://example.com/REPLACE_ME_WITH_YOUR_GIT_URL.git
+  - name: cavendish-example-experiment
+    url: git@github.com:luoencz/cavendish.git
     subdirectory: experiment
-
-
