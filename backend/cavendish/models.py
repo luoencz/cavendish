@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import JSON, DateTime, Enum, ForeignKey, String, Text, func
+from sqlalchemy import JSON, DateTime, Enum, ForeignKey, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from cavendish.database import Base
@@ -27,6 +27,57 @@ class RunStatus(str, enum.Enum):
     CANCELLED = "cancelled"
 
 
+class Registry(Base):
+    """An experiment registry from a git repository."""
+
+    __tablename__ = "registries"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    name: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    repo_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    branch: Mapped[str] = mapped_column(String(100), default="main")
+    git_credential_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("git_credentials.id"), nullable=True
+    )
+    cache_path: Mapped[str] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    experiments: Mapped[list["RegistryExperiment"]] = relationship(
+        "RegistryExperiment", back_populates="registry", cascade="all, delete-orphan"
+    )
+    git_credential: Mapped["GitCredential | None"] = relationship(
+        "GitCredential", back_populates="registries"
+    )
+
+
+class RegistryExperiment(Base):
+    """An experiment entry within a registry."""
+
+    __tablename__ = "registry_experiments"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    registry_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("registries.id"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    url: Mapped[str] = mapped_column(String(500), nullable=False)
+    subdirectory: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+    registry: Mapped["Registry"] = relationship("Registry", back_populates="experiments")
+    derived_experiments: Mapped[list["Experiment"]] = relationship(
+        "Experiment", back_populates="registry_experiment"
+    )
+
+    __table_args__ = (
+        UniqueConstraint("registry_id", "name", name="uq_registry_experiment_name"),
+    )
+
+
 class Experiment(Base):
     """An experiment registered from a git repository."""
 
@@ -36,8 +87,12 @@ class Experiment(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     repo_url: Mapped[str] = mapped_column(String(500), nullable=False)
     branch: Mapped[str] = mapped_column(String(100), default="main")
+    subdirectory: Mapped[str | None] = mapped_column(String(500), nullable=True)
     git_credential_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("git_credentials.id"), nullable=True
+    )
+    registry_experiment_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("registry_experiments.id"), nullable=True
     )
     cache_path: Mapped[str] = mapped_column(String(500), nullable=True)
     parameter_schema: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
@@ -51,6 +106,9 @@ class Experiment(Base):
     runs: Mapped[list["Run"]] = relationship("Run", back_populates="experiment")
     git_credential: Mapped["GitCredential | None"] = relationship(
         "GitCredential", back_populates="experiments"
+    )
+    registry_experiment: Mapped["RegistryExperiment | None"] = relationship(
+        "RegistryExperiment", back_populates="derived_experiments"
     )
 
 
@@ -72,6 +130,9 @@ class GitCredential(Base):
 
     experiments: Mapped[list["Experiment"]] = relationship(
         "Experiment", back_populates="git_credential"
+    )
+    registries: Mapped[list["Registry"]] = relationship(
+        "Registry", back_populates="git_credential"
     )
 
 

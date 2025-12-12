@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cavendish.database import get_db
-from cavendish.models import Experiment, GitCredential
+from cavendish.models import Experiment, GitCredential, Registry, RegistryExperiment
 from cavendish.schemas import ExperimentCreate, ExperimentListResponse, ExperimentResponse
 from cavendish.services.crypto import decrypt_secret
 from cavendish.services.git import GitService
@@ -32,9 +32,55 @@ async def create_experiment(
     git_service = GitService()
 
     token: str | None = None
-    if data.git_credential_id:
+    repo_url: str
+    branch: str
+    git_credential_id: str | None
+    registry_experiment_id: str | None = None
+    subdirectory: str | None = None
+    fallback_name: str | None = None
+
+    if data.identifier:
+        identifier = data.identifier.strip()
+        if "/" in identifier:
+            registry_name, experiment_name = identifier.split("/", 1)
+            resolved = await db.execute(
+                select(Registry, RegistryExperiment)
+                .join(RegistryExperiment, RegistryExperiment.registry_id == Registry.id)
+                .where(Registry.name == registry_name)
+                .where(RegistryExperiment.name == experiment_name)
+            )
+            row = resolved.first()
+            if not row:
+                raise HTTPException(status_code=404, detail="Registry experiment not found")
+            registry, reg_exp = row
+        else:
+            resolved = await db.execute(
+                select(Registry, RegistryExperiment)
+                .join(RegistryExperiment, RegistryExperiment.registry_id == Registry.id)
+                .where(RegistryExperiment.name == identifier)
+            )
+            rows = resolved.all()
+            if not rows:
+                raise HTTPException(status_code=404, detail="Registry experiment not found")
+            if len(rows) > 1:
+                candidates = [f"{r.name}/{e.name}" for r, e in rows]
+                raise HTTPException(status_code=409, detail={"candidates": candidates})
+            registry, reg_exp = rows[0]
+
+        repo_url = reg_exp.url
+        branch = registry.branch
+        git_credential_id = registry.git_credential_id
+        registry_experiment_id = reg_exp.id
+        subdirectory = reg_exp.subdirectory
+        fallback_name = reg_exp.name
+    else:
+        repo_url = str(data.repo_url)
+        branch = data.branch
+        git_credential_id = data.git_credential_id
+
+    if git_credential_id:
         result = await db.execute(
-            select(GitCredential).where(GitCredential.id == data.git_credential_id)
+            select(GitCredential).where(GitCredential.id == git_credential_id)
         )
         credential = result.scalar_one_or_none()
         if not credential:
@@ -42,13 +88,24 @@ async def create_experiment(
         token = decrypt_secret(credential.token_encrypted)
 
     # Clone/update repository and extract metadata
-    repo_info = await git_service.clone_or_update(str(data.repo_url), data.branch, token=token)
+    try:
+        repo_info = await git_service.clone_or_update(
+            repo_url,
+            branch,
+            subdirectory=subdirectory,
+            token=token,
+            read_experiment_metadata=True,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
     experiment = Experiment(
-        name=repo_info["name"],
-        repo_url=str(data.repo_url),
-        branch=data.branch,
-        git_credential_id=data.git_credential_id,
+        name=repo_info.get("name") or fallback_name or repo_url,
+        repo_url=repo_url,
+        branch=branch,
+        subdirectory=subdirectory,
+        git_credential_id=git_credential_id,
+        registry_experiment_id=registry_experiment_id,
         cache_path=repo_info["cache_path"],
         parameter_schema=repo_info.get("parameter_schema"),
     )
@@ -107,11 +164,16 @@ async def sync_experiment(
             raise HTTPException(status_code=404, detail="Git credential not found")
         token = decrypt_secret(credential.token_encrypted)
 
-    repo_info = await git_service.clone_or_update(
-        experiment.repo_url,
-        experiment.branch,
-        token=token,
-    )
+    try:
+        repo_info = await git_service.clone_or_update(
+            experiment.repo_url,
+            experiment.branch,
+            subdirectory=experiment.subdirectory,
+            token=token,
+            read_experiment_metadata=True,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
     experiment.cache_path = repo_info["cache_path"]
     experiment.parameter_schema = repo_info.get("parameter_schema")

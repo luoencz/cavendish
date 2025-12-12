@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from cavendish.config import settings
 from cavendish.database import init_db
-from cavendish.routers import experiments, git_credentials, results, runs
+from cavendish.routers import experiments, git_credentials, registries, results, runs
 
 
 @asynccontextmanager
@@ -40,6 +40,7 @@ app.add_middleware(
 # Include routers
 app.include_router(experiments.router, prefix="/experiments", tags=["experiments"])
 app.include_router(git_credentials.router, prefix="/git-credentials", tags=["git-credentials"])
+app.include_router(registries.router, prefix="/registries", tags=["registries"])
 app.include_router(runs.router, prefix="/runs", tags=["runs"])
 app.include_router(results.router, prefix="/results", tags=["results"])
 

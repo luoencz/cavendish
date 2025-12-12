@@ -13,6 +13,8 @@ from cavendish.database import Base
 from cavendish.models import (  # noqa: F401 - ensure models are imported
     Experiment,
     GitCredential,
+    Registry,
+    RegistryExperiment,
     Run,
 )
 

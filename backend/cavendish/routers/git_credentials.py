@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cavendish.database import get_db
-from cavendish.models import Experiment, GitCredential
+from cavendish.models import Experiment, GitCredential, Registry
 from cavendish.schemas import (
     GitCredentialCreate,
     GitCredentialListResponse,
@@ -64,6 +64,12 @@ async def delete_git_credential(
     )
     if used.first():
         raise HTTPException(status_code=409, detail="Credential is referenced by experiments")
+
+    used = await db.execute(
+        select(Registry.id).where(Registry.git_credential_id == credential_id).limit(1)
+    )
+    if used.first():
+        raise HTTPException(status_code=409, detail="Credential is referenced by registries")
 
     await db.delete(credential)
     await db.commit()
