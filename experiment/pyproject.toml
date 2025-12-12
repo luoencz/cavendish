@@ -1,0 +1,10 @@
+[project]
+name = "cavendish-example-experiment"
+version = "0.1.0"
+description = "Minimal Cavendish example experiment (for clone + metadata validation)."
+requires-python = ">=3.11"
+
+[tool.cavendish]
+parameters_schema_path = "parameters.schema.json"
+
+

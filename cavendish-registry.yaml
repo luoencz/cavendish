@@ -1,0 +1,11 @@
+# Cavendish registry definition.
+#
+# Replace the `url` below with the Git URL where *this repo* is hosted (GitHub/GitLab/etc).
+# The experiment is located in the `experiment/` subdirectory of that repo.
+name: cavendish
+experiments:
+  - name: example
+    url: https://example.com/REPLACE_ME_WITH_YOUR_GIT_URL.git
+    subdirectory: experiment
+
+
