@@ -5,5 +5,5 @@
 name: cavendish-example-registry
 experiments:
   - name: cavendish-example-experiment
-    url: git@github.com:luoencz/cavendish.git
+    url: https://github.com/luoencz/cavendish.git
     subdirectory: experiment
